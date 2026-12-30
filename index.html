@@ -162,9 +162,9 @@
 <script>
   // ====== KONFIGURASI JADWAL OTOMATIS (sesuaikan dengan jadwal sekolah) ======
   // Format: batas awal dalam menit sejak 00:00. Dicek dari atas ke bawah, ambil yang pertama cocok.
-  // Contoh: 19.30-20.29 => Kegiatan Keasramaan, 20.30-21.30 => Apel Malam. Sesuaikan jamnya bila perlu.
+  // nama: null = tidak ada pilihan otomatis (petugas memilih mode Manual). Sesuaikan jamnya bila perlu.
   const JADWAL = [
-    { sampai: 3 * 60 + 30,  nama: 'Isya' },                 // 00.00-03.29 (terlambat absen Isya)
+    { sampai: 3 * 60 + 30,  nama: null },                   // 00.00-03.29 (tidak ada kegiatan otomatis)
     { sampai: 5 * 60 + 30,  nama: 'Subuh' },                // 03.30-05.29
     { sampai: 6 * 60 + 31,  nama: 'Apel Pagi' },            // 05.30-06.30
     { sampai: 15 * 60,      nama: 'Dzuhur' },               // 06.31-14.59
@@ -173,7 +173,7 @@
     { sampai: 19 * 60 + 30, nama: 'Isya' },                 // 18.45-19.29
     { sampai: 20 * 60 + 30, nama: 'Kegiatan Keasramaan' },  // 19.30-20.29
     { sampai: 21 * 60 + 31, nama: 'Apel Malam' },           // 20.30-21.30
-    { sampai: 24 * 60,      nama: 'Isya' }                  // 21.31-23.59
+    { sampai: 24 * 60,      nama: null }                    // 21.31-23.59 (tidak ada kegiatan otomatis)
   ];
   // URL Web App hasil Deploy Apps Script (berakhiran /exec)
   const API_URL = 'https://script.google.com/macros/s/AKfycbwn7XLi8G2Cew50rsRNUAoqHEtnLT9gS1xaEETfZctLtNH0DLPA2LA4pGNhfv0yhg9LdQ/exec';
@@ -201,13 +201,13 @@
     const d = new Date();
     const m = d.getHours() * 60 + d.getMinutes();
     for (const j of JADWAL) if (m < j.sampai) return j.nama;
-    return 'Isya';
+    return null;
   }
   function waktuAktif() { return modeOtomatis ? deteksiWaktu() : waktuManual; }
 
   function perbaruiTampilanWaktu() {
     const w = waktuAktif();
-    $('waktu-terpilih').textContent = w;
+    $('waktu-terpilih').textContent = w || 'Tidak ada kegiatan terjadwal (pilih Manual)';
     document.querySelectorAll('#waktu-grid button').forEach(b => {
       b.classList.toggle('aktif', b.dataset.w === w);
       b.disabled = modeOtomatis;
@@ -227,7 +227,7 @@
   $('mode-manual').onclick = () => setMode(false);
   function setMode(otomatis) {
     modeOtomatis = otomatis;
-    if (!otomatis) waktuManual = deteksiWaktu();
+    if (!otomatis) waktuManual = deteksiWaktu() || waktuManual;
     $('mode-otomatis').classList.toggle('aktif', otomatis);
     $('mode-manual').classList.toggle('aktif', !otomatis);
     perbaruiTampilanWaktu();
@@ -344,10 +344,17 @@
     const sekarang = Date.now();
     if (kode === kodeTerakhir && sekarang - waktuKodeTerakhir < JEDA_KODE_SAMA_MS) return;
     kodeTerakhir = kode; waktuKodeTerakhir = sekarang;
+    const kegiatan = waktuAktif();
+    if (!kegiatan) {
+      siapkanAudio();
+      bunyi('error');
+      tampilHasil({ status: 'error', message: 'Tidak ada kegiatan terjadwal saat ini. Pilih mode Manual, lalu pilih kegiatan.' });
+      return;
+    }
     sedangProses = true;
     siapkanAudio();
 
-    kirimKeServer(kode, waktuAktif())
+    kirimKeServer(kode, kegiatan)
       .then(function (r) {
         sedangProses = false;
         waktuKodeTerakhir = Date.now();
