@@ -29,7 +29,7 @@ input,select,button{background:var(--bg);color:var(--teks);border:1px solid var(
 <nav><a href="#ringkasan">Ringkasan</a><a href="#jadwal">Jadwal</a><a href="#kamar">Data Kamar</a><a href="#rekap">Rekap Presensi</a><a href="#kalender">Kalender</a><a href="#info">Pengumuman</a></nav>
 <a class="tombol" href="index.html">Scan Presensi</a></aside>
 <main>
-<header id="ringkasan"><div><h1>Dashboard Asrama</h1><div class="redup">SRT 4 Kabupaten Bogor · <b>data contoh</b></div></div><div><div id="jam"></div><div class="redup" id="tgl"></div></div></header>
+<header id="ringkasan"><div><h1>Dashboard Asrama</h1><div class="redup">SRT 4 Kabupaten Bogor</div></div><div><div id="jam"></div><div class="redup" id="tgl"></div></div></header>
 <div class="grid" id="kartu"></div>
 <div class="grid dua">
 <section class="k" id="jadwal"><h2>Jadwal Hari Ini</h2><div id="daftar"></div></section>
@@ -40,20 +40,45 @@ input,select,button{background:var(--bg);color:var(--teks);border:1px solid var(
 <select id="asrama" hidden aria-label="Pilih asrama"><option value="Putra">Asrama Putra</option><option value="Putri">Asrama Putri</option></select>
 <div class="redup" id="ringkas"></div><div class="grid" id="daftarKamar"></div></section>
 <section class="k" id="rekap"><h2>Rekap Presensi</h2>
-<select id="kelas" aria-label="Kelas"><option value="">Semua kelas</option><option>VII</option><option>X</option></select><input id="cari" placeholder="Cari nama" aria-label="Cari nama">
-<div class="scroll"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Kamar</th><th>Status</th><th>Waktu</th></tr></thead><tbody id="isi"></tbody></table></div></section>
+<div id="loginRekap"><input type="password" id="pin" placeholder="PIN presensi" aria-label="PIN presensi"><button id="masukRekap">Muat Rekap</button></div>
+<div id="kontrolRekap" hidden>
+<select id="kegiatan" aria-label="Kegiatan"><option>Subuh</option><option>Apel Pagi</option><option>Dzuhur</option><option>Ashar</option><option>Maghrib</option><option>Isya</option><option>Kegiatan Keasramaan</option><option>Apel Malam</option></select><input type="date" id="tanggal" aria-label="Tanggal"><button id="muat">Muat</button>
+<select id="kelas" aria-label="Kelas"><option value="">Semua kelas</option></select><input id="cari" placeholder="Cari nama" aria-label="Cari nama">
+</div>
+<div class="redup" id="statusRekap"></div>
+<div class="scroll"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Status</th><th>Waktu</th></tr></thead><tbody id="isi"></tbody></table></div></section>
 <section class="k" id="info"><h2>Pengumuman</h2><div class="baris"><span>Contoh: kerja bakti asrama</span><span class="redup">Sabtu</span></div><div class="baris"><span>Contoh: pemeriksaan kerapian kamar</span><span class="redup">Senin</span></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const JADWAL=[['Subuh','03.30',210,330],['Apel Pagi','05.30',330,391],['Dzuhur','11.45',705,900],['Ashar','15.00',900,1050],['Maghrib','17.30',1050,1125],['Isya','18.45',1125,1170],['Kegiatan Keasramaan','19.30',1170,1230],['Apel Malam','20.30',1230,1291]];
-const STATUS={Hadir:'var(--hijau)',Izin:'var(--kuning)',Belum:'var(--merah)'};
-const SISWA=Array.from({length:12},(_,i)=>{const s=i%6==4?'Izin':i%5==3?'Belum':'Hadir';return{n:'Siswa Contoh '+String(i+1).padStart(2,'0'),k:i<6?'VII':'X',r:'Kamar '+(1+(i%4)),s,w:s=='Hadir'?'05.'+(32+i):'-'}});
+const STATUS={Hadir:'var(--hijau)',Izin:'var(--kuning)',Sakit:'var(--kuning)',Belum:'var(--merah)'};
+const API_PRESENSI='https://script.google.com/macros/s/AKfycbwn7XLi8G2Cew50rsRNUAoqHEtnLT9gS1xaEETfZctLtNH0DLPA2LA4pGNhfv0yhg9LdQ/exec';
+let SISWA=[],MUAT=false,PIN_P='';
 const hit=s=>SISWA.filter(x=>x.s==s).length;
-$('kartu').innerHTML=[['Total Siswa',SISWA.length],['Hadir',hit('Hadir')],['Izin',hit('Izin')],['Belum Absen',hit('Belum')],['Kehadiran',Math.round(hit('Hadir')/SISWA.length*100)+'%']].map(([a,b])=>`<div class="k"><div class="redup">${a}</div><div class="angka">${b}</div></div>`).join('');
+function ringkasan(){const t=SISWA.length,h=hit('Hadir'),v=x=>MUAT?x:'–';
+$('kartu').innerHTML=[['Total Siswa',v(t)],['Hadir',v(h)],['Izin/Sakit',v(hit('Izin')+hit('Sakit'))],['Belum Absen',v(hit('Belum'))],['Kehadiran',MUAT&&t?Math.round(h/t*100)+'%':'–']].map(([a,b])=>`<div class="k"><div class="redup">${a}</div><div class="angka">${b}</div></div>`).join('')}
 function tabel(){const q=$('cari').value.toLowerCase(),k=$('kelas').value;
-$('isi').innerHTML=SISWA.filter(x=>(!k||x.k==k)&&x.n.toLowerCase().includes(q)).map(x=>`<tr><td>${x.n}</td><td>${x.k}</td><td>${x.r}</td><td style="color:${STATUS[x.s]}">${x.s}</td><td>${x.w}</td></tr>`).join('')||'<tr><td colspan="5">Tidak ada data</td></tr>'}
-$('cari').oninput=$('kelas').onchange=tabel;tabel();
+$('isi').innerHTML=SISWA.filter(x=>(!k||x.k==k)&&x.n.toLowerCase().includes(q)).map(x=>`<tr><td>${aman(x.n)}</td><td>${aman(x.k)}</td><td style="color:${STATUS[x.s]||'var(--teks)'}">${aman(x.s)}</td><td>${aman(x.w)}</td></tr>`).join('')||'<tr><td colspan="4">Tidak ada data</td></tr>'}
+function opsiKelas(){const k=$('kelas').value,u=[...new Set(SISWA.map(x=>x.k))].sort();
+$('kelas').innerHTML='<option value="">Semua kelas</option>'+u.map(x=>`<option>${aman(x)}</option>`).join('');$('kelas').value=u.includes(k)?k:''}
+function kegiatanKini(){const d=new Date(),m=d.getHours()*60+d.getMinutes();let r='Subuh';JADWAL.forEach(([n,t,a])=>{if(m>=a)r=n});return r}
+function panggil(par){return new Promise((ok,gagal)=>{const cb='cb_'+Date.now()+Math.floor(Math.random()*1e6),s=document.createElement('script');
+function bersih(){clearTimeout(t);delete window[cb];s.remove()}
+const t=setTimeout(()=>{bersih();gagal(new Error('tidak ada respons (20 detik)'))},20000);
+window[cb]=d=>{bersih();ok(d)};s.onerror=()=>{bersih();gagal(new Error('API tidak bisa dimuat'))};
+s.src=API_PRESENSI+'?callback='+cb+'&'+new URLSearchParams(par);document.head.appendChild(s)})}
+async function muatRekap(){$('statusRekap').textContent='Memuat...';
+try{const r=await panggil({aksi:'rekap',kunci:PIN_P,kegiatan:$('kegiatan').value,tanggal:$('tanggal').value});
+if(r.status!='ok'){$('statusRekap').textContent=r.message||'Gagal memuat rekap.';if(r.unauthorized){PIN_P='';$('loginRekap').hidden=false;$('kontrolRekap').hidden=true}return}
+SISWA=r.data;MUAT=true;$('loginRekap').hidden=true;$('kontrolRekap').hidden=false;opsiKelas();ringkasan();tabel();
+$('statusRekap').textContent=r.kegiatan+' · '+r.tanggal+' · '+SISWA.length+' siswa'}
+catch(e){$('statusRekap').textContent='Gagal terhubung: '+e.message+'. Periksa URL presensi, PIN, dan akses deployment (Siapa saja).'}}
+$('kegiatan').value=kegiatanKini();$('tanggal').value=new Date().toLocaleDateString('sv-SE');
+$('masukRekap').onclick=()=>{PIN_P=$('pin').value;$('pin').value='';muatRekap()};
+$('pin').onkeydown=e=>{if(e.key=='Enter')$('masukRekap').click()};
+$('muat').onclick=muatRekap;$('kegiatan').onchange=$('tanggal').onchange=muatRekap;
+$('cari').oninput=$('kelas').onchange=tabel;ringkasan();tabel();
 const API_KAMAR='https://script.google.com/macros/s/AKfycbznmTPR-LgkDP9G7sZ_lhV-Z_aWzHMuEytcxy3Lz96GNtiWRqoDy-uoAkVXuRDzs8HQ/exec';
 let KAMAR=null;
 const aman=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
